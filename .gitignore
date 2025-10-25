@@ -1,0 +1,46 @@
+# Maven
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+
+# Java
+*.class
+*.log
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+hs_err_pid*
+replay_pid*
+
+# IDE files
+.idea/
+*.iml
+*.iws
+.settings/
+.project
+.classpath
+.vscode/
+
+# Generated sources
+src/main/generated/
+src/test/generated/
+
+# Specific to your project
+/Parser.java
+/ParserSymbols.java
+/src/main/generated/cup/
+/src/main/generated/jflex/
+
+# OS specific files
+.DS_Store
+Thumbs.db

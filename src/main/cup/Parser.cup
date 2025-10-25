@@ -1,0 +1,149 @@
+package dsl;
+
+import java_cup.runtime.*;
+import java.util.*;
+import dsl.ast.*;
+import dsl.ParserHelpers;
+
+parser code {:
+    public void report_error(String message, Object info) {
+        StringBuilder sb = new StringBuilder("Error");
+        if (info instanceof java_cup.runtime.Symbol) {
+            java_cup.runtime.Symbol s = ((java_cup.runtime.Symbol) info);
+            if (s.left >= 0) {
+                sb.append(" at line ").append(s.left);
+                if (s.right >= 0)
+                    sb.append(", column ").append(s.right);
+            }
+        }
+        sb.append(": ").append(message);
+        System.err.println(sb.toString());
+    }
+:};
+
+/* Terminals */
+terminal CONFIG, LET, TEST, GET, POST, PUT, DELETE, EXPECT;
+terminal STATUS, HEADER, BODY, CONTAINS, BASE_URL;
+terminal EQUALS, LBRACE, RBRACE, SEMICOLON;
+terminal String IDENTIFIER, STRING_LITERAL;
+terminal Integer NUMBER;
+
+/* Non-terminals */
+non terminal Program program;
+non terminal ParserHelpers.Pair declarations;
+non terminal ConfigBlock config_block;
+non terminal Map<String, String> header_list;
+non terminal List<VariableDecl> variable_list;
+non terminal VariableDecl variable_decl;
+non terminal List<TestBlock> test_list;
+non terminal TestBlock test_block;
+non terminal HttpRequest http_request;
+non terminal HttpRequest.Method http_method;
+non terminal List<Expectation> expect_list;
+non terminal Expectation expect_stmt;
+non terminal List<Map.Entry<String, String>> request_properties;
+non terminal Map.Entry<String, String> request_property;
+
+/* Precedences */
+precedence left EQUALS;
+
+/* Grammar */
+
+program ::= declarations:d test_list:t
+            {: RESULT = new Program(d.config, d.vars, t); :}
+        ;
+
+declarations ::= config_block:c variable_list:v
+                {: RESULT = new ParserHelpers.Pair(c, v); :}
+            |   config_block:c
+                {: RESULT = new ParserHelpers.Pair(c, new ArrayList<>()); :}
+            |   variable_list:v
+                {: RESULT = new ParserHelpers.Pair(null, v); :}
+            |   /* empty */
+                {: RESULT = new ParserHelpers.Pair(null, new ArrayList<>()); :}
+            ;
+
+config_block ::= CONFIG LBRACE BASE_URL EQUALS STRING_LITERAL:url SEMICOLON header_list:h RBRACE
+                {: RESULT = new ConfigBlock(url, h); :}
+            ;
+
+header_list ::= header_list:h HEADER STRING_LITERAL:k EQUALS STRING_LITERAL:v SEMICOLON
+                {: h.put(k, v); RESULT = h; :}
+            |   /* empty */
+                {: RESULT = new HashMap<>(); :}
+            ;
+
+variable_list ::= variable_list:l variable_decl:v
+                {: l.add(v); RESULT = l; :}
+            |   variable_decl:v
+                {: List<VariableDecl> l = new ArrayList<>(); l.add(v); RESULT = l; :}
+            ;
+
+variable_decl ::= LET IDENTIFIER:i EQUALS STRING_LITERAL:v SEMICOLON
+                {: RESULT = new VariableDecl(i, v); :}
+            |   LET IDENTIFIER:i EQUALS NUMBER:n SEMICOLON
+                {: RESULT = new VariableDecl(i, n.toString()); :}
+            ;
+
+test_list ::= test_list:l test_block:t
+            {: l.add(t); RESULT = l; :}
+        |   test_block:t
+            {: List<TestBlock> l = new ArrayList<>(); l.add(t); RESULT = l; :}
+        ;
+
+test_block ::= TEST IDENTIFIER:name LBRACE http_request:r expect_list:e RBRACE
+            {: RESULT = new TestBlock(name, r, e); :}
+        ;
+
+http_request ::= http_method:m STRING_LITERAL:p SEMICOLON
+                {: RESULT = new HttpRequest(m, p, null); :}
+            |   http_method:m STRING_LITERAL:p LBRACE request_properties:props RBRACE
+                {: 
+                    String body = null;
+                    Map<String, String> headers = new HashMap<>();
+                    for (Map.Entry<String, String> prop : props) {
+                        if (prop.getKey().equals("body")) {
+                            body = prop.getValue();
+                        } else {
+                            headers.put(prop.getKey(), prop.getValue());
+                        }
+                    }
+                    RESULT = new HttpRequest(m, p, body, headers);
+                :}
+            ;
+
+request_properties ::= request_properties:list request_property:prop
+                    {: list.add(prop); RESULT = list; :}
+                |   request_property:prop
+                    {: 
+                        List<Map.Entry<String, String>> list = new ArrayList<>();
+                        list.add(prop);
+                        RESULT = list;
+                    :}
+                ;
+
+request_property ::= BODY EQUALS STRING_LITERAL:v SEMICOLON
+                    {: RESULT = new AbstractMap.SimpleEntry<>("body", v); :}
+                |   HEADER STRING_LITERAL:k EQUALS STRING_LITERAL:v SEMICOLON
+                    {: RESULT = new AbstractMap.SimpleEntry<>(k, v); :}
+                ;
+
+http_method ::= GET     {: RESULT = HttpRequest.Method.GET; :}
+            |   POST    {: RESULT = HttpRequest.Method.POST; :}
+            |   PUT     {: RESULT = HttpRequest.Method.PUT; :}
+            |   DELETE  {: RESULT = HttpRequest.Method.DELETE; :}
+            ;
+
+expect_list ::= expect_list:l expect_stmt:e
+                {: l.add(e); RESULT = l; :}
+            |   expect_stmt:e
+                {: List<Expectation> l = new ArrayList<>(); l.add(e); RESULT = l; :}
+            ;
+
+expect_stmt ::= EXPECT STATUS EQUALS NUMBER:n SEMICOLON
+                {: RESULT = new Expectation(Expectation.Type.STATUS, null, "=", n.toString()); :}
+            |   EXPECT HEADER STRING_LITERAL:h CONTAINS STRING_LITERAL:v SEMICOLON
+                {: RESULT = new Expectation(Expectation.Type.HEADER, h, "contains", v); :}
+            |   EXPECT BODY CONTAINS STRING_LITERAL:v SEMICOLON
+                {: RESULT = new Expectation(Expectation.Type.BODY, null, "contains", v); :}
+            ;

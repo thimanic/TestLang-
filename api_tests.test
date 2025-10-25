@@ -1,0 +1,22 @@
+config {
+base_url = "https://jsonplaceholder.typicode.com";
+header "Content-Type" = "application/json; charset=UTF-8";
+}
+
+
+let postId = 1;
+let testTitle = "TestLang-POST";
+let testUserId = 77;
+
+
+test GetSinglePost {
+GET "/posts/$postId";
+expect status = 200;
+expect header "Content-Type" contains "application/json";
+}
+
+
+test DeletePost {
+DELETE "/posts/42";
+expect status = 200;
+}

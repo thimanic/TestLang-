@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="maven-antrun-" default="main">
+  <target name="main">
+    <mkdir dir="C:\Users\thima\Documents\Compiler\target/generated-sources/cup/dsl" />
+    <java fork="true" classname="java_cup.Main" failonerror="true">
+      <classpath>
+        <path refid="maven.compile.classpath" />
+      </classpath>
+      <arg value="-destdir" />
+      <arg value="C:\Users\thima\Documents\Compiler\target/generated-sources/cup/dsl" />
+      <arg value="-package" />
+      <arg value="dsl" />
+      <arg value="-parser" />
+      <arg value="Parser" />
+      <arg value="-symbols" />
+      <arg value="ParserSymbols" />
+      <arg value="C:\Users\thima\Documents\Compiler/src/main/cup/Parser.cup" />
+    </java>
+  </target>
+</project>
